@@ -1,0 +1,75 @@
+{
+  "_note": "This file is superseded by docs/datadog-dashboard.json which is the primary Datadog dashboard.",
+  "_note2": "This Grafana-format file is kept as reference for teams that already run Grafana/Prometheus.",
+  "_note3": "For new deployments, import docs/datadog-dashboard.json into Datadog directly.",
+  "title": "Legal Intelligence Agent — Grafana/Prometheus Reference Dashboard",
+  "uid": "legal-intel-ops",
+  "version": 1,
+  "schemaVersion": 38,
+  "refresh": "30s",
+  "time": { "from": "now-24h", "to": "now" },
+  "tags": ["legal-intel", "llm", "production", "grafana-reference"],
+  "description": "Grafana reference dashboard using Prometheus metric names. Primary observability is via Datadog — see docs/datadog-dashboard.json",
+  "panels": [
+    {
+      "id": 1, "title": "Contract Reviews — Last 24h (see Datadog for live data)", "type": "stat",
+      "gridPos": { "x": 0, "y": 0, "w": 4, "h": 4 },
+      "targets": [{ "expr": "sum(increase(legal_intel_review_completed_total[24h]))", "legendFormat": "Reviews" }]
+    },
+    {
+      "id": 2, "title": "Review Latency p50/p95/p99", "type": "timeseries",
+      "gridPos": { "x": 4, "y": 0, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "histogram_quantile(0.50, sum(rate(legal_intel_review_duration_seconds_bucket[5m])) by (le))", "legendFormat": "p50" },
+        { "expr": "histogram_quantile(0.95, sum(rate(legal_intel_review_duration_seconds_bucket[5m])) by (le))", "legendFormat": "p95" },
+        { "expr": "histogram_quantile(0.99, sum(rate(legal_intel_review_duration_seconds_bucket[5m])) by (le))", "legendFormat": "p99" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 3, "title": "LLM Judge Overall Score", "type": "gauge",
+      "gridPos": { "x": 16, "y": 0, "w": 4, "h": 4 },
+      "targets": [{ "expr": "legal_intel_judge_overall_score", "legendFormat": "Score" }],
+      "fieldConfig": { "defaults": { "unit": "percent", "thresholds": { "steps": [{ "color": "red", "value": null }, { "color": "yellow", "value": 70 }, { "color": "green", "value": 80 }] } } }
+    },
+    {
+      "id": 4, "title": "Cache Hit Rate", "type": "gauge",
+      "gridPos": { "x": 20, "y": 0, "w": 4, "h": 4 },
+      "targets": [{ "expr": "rate(legal_intel_search_cache_hits_total[1h]) / (rate(legal_intel_search_cache_hits_total[1h]) + rate(legal_intel_search_cache_misses_total[1h])) * 100", "legendFormat": "Hit Rate" }],
+      "fieldConfig": { "defaults": { "unit": "percent" } }
+    },
+    {
+      "id": 5, "title": "Agent Latency by Model (p95)", "type": "timeseries",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum(rate(legal_intel_agent_latency_ms_bucket{agent='extractor'}[5m])) by (le))", "legendFormat": "Extractor (Claude Sonnet)" },
+        { "expr": "histogram_quantile(0.95, sum(rate(legal_intel_agent_latency_ms_bucket{agent='risk_analyst'}[5m])) by (le))", "legendFormat": "Risk Analyst (GPT-4o)" },
+        { "expr": "histogram_quantile(0.95, sum(rate(legal_intel_agent_latency_ms_bucket{agent='comparator'}[5m])) by (le))", "legendFormat": "Comparator (Gemini)" },
+        { "expr": "histogram_quantile(0.95, sum(rate(legal_intel_agent_latency_ms_bucket{agent='synthesis'}[5m])) by (le))", "legendFormat": "Synthesis (Claude Opus)" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ms" } }
+    },
+    {
+      "id": 6, "title": "AI Cost per Hour by Model", "type": "timeseries",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "sum(rate(legal_intel_agent_cost_usd_total{model='claude-sonnet-4-5'}[1h])) * 3600", "legendFormat": "Claude Sonnet" },
+        { "expr": "sum(rate(legal_intel_agent_cost_usd_total{model='gpt-4o'}[1h])) * 3600", "legendFormat": "GPT-4o" },
+        { "expr": "sum(rate(legal_intel_agent_cost_usd_total{model='gemini-1.5-pro'}[1h])) * 3600", "legendFormat": "Gemini Pro" },
+        { "expr": "sum(rate(legal_intel_agent_cost_usd_total{model='claude-opus-4-5'}[1h])) * 3600", "legendFormat": "Claude Opus" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "currencyUSD" } }
+    },
+    {
+      "id": 7, "title": "Red-Team Failure Rate by Iteration", "type": "timeseries",
+      "gridPos": { "x": 0, "y": 16, "w": 12, "h": 8 },
+      "targets": [{ "expr": "legal_intel_redteam_failure_rate", "legendFormat": "Iteration {{iteration}}" }],
+      "fieldConfig": { "defaults": { "unit": "percent" } }
+    },
+    {
+      "id": 8, "title": "Regulatory Changes Detected", "type": "timeseries",
+      "gridPos": { "x": 12, "y": 16, "w": 12, "h": 8 },
+      "targets": [{ "expr": "sum(increase(legal_intel_regulatory_changes_detected_total[24h])) by (source)", "legendFormat": "{{source}}" }]
+    }
+  ]
+}
